@@ -162,7 +162,7 @@
       "deadEnd": "Dead end",
       "never": "No conversation logged",
       "overdue": "Overdue",
-      "recent": "Contacted {days} days ago"
+      "recent": "Last recorded contact {days} days ago"
     }
   },
   "tagGroups": [

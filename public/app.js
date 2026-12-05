@@ -189,7 +189,7 @@
         ${plate(t, 'md')}
         <span>
           <span class="name">${esc(t.name) || '<em>No name yet</em>'}</span>
-          <span class="meta">${esc(t.status)}${t.lastContact ? h` · <span class="nowrap">last contact ${esc(t.lastContact)}</span>` : ''}</span>
+          <span class="meta">${esc(t.status)}${t.lastContact ? h` · <span class="nowrap">last recorded contact ${esc(t.lastContact)}</span>` : ''}</span>
           <span class="meta">${statusChip(t.contactStatus)}</span>
         </span>
       </button></li>`).join('');
