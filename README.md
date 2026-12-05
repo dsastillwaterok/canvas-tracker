@@ -13,7 +13,7 @@ Built for the Woodland Manor campaign of the Oklahoma Tenants Union. Made to be 
 - **Edit details** from the phone: status, tags, contact info, notes.
 - **Someone new lives here**: when a tenant moves out, one action clears the person-level fields (name, contact details, consents, group chat and the like, listed in `personFields`), writes who was there before into Notes, clears the unit's other residents, and keeps the unit's grievances and conversation history.
 
-No Google sign-in and no passwords. The canvasser list in the sheet is the gate: a canvasser enters their email, and a one-time sign-in link is sent only if that email is on the list. The phone then stays signed in. Removing a name from the sheet signs that person out everywhere.
+No Google sign-in and no passwords. The canvasser list in the sheet is the gate: a canvasser enters their email, and a one-time sign-in link is sent only if that email is on the list. The phone stays signed in for a few days, then they sign in again. Removing a name from the sheet signs that person out everywhere.
 
 ## What organizers get
 
@@ -76,7 +76,7 @@ If the sheet already matches the default layout (the Woodland Manor one, headers
 
 The **Canvassers** step in `/admin` is the list of who may sign in: names, and the email each person will sign in with (stored on the lists tab; emails go in a "Canvasser email" column if the sheet has one). Removing a name signs that person out on every phone.
 
-**Email sign-in** (needs the SMTP variables below). The sign-in page asks for an email. If it's on the list, the app emails a link that works once, within 15 minutes; tapping it signs that phone in, and it stays signed in for a year from its last use. An email that isn't on the list gets the same "check your email" screen and nothing is sent, so the page can't be used to find out who's on the list. **Sign-in** in `/admin` shows a QR code for that page that never changes: print it, project it, post it in the group chat.
+**Email sign-in** (needs the SMTP variables below). The sign-in page asks for an email. If it's on the list, the app emails a link that works once, within 15 minutes; tapping it signs that phone in for 3 days (`sessionDays` in the settings, up to 30), after which they sign in again. An email that isn't on the list gets the same "check your email" screen and nothing is sent, so the page can't be used to find out who's on the list. **Sign-in** in `/admin` shows a QR code for that page that never changes: print it, project it, post it in the group chat.
 
 **Personal links**, for anyone without an email or without SMTP set up: **Sign-in** lists a link per canvasser that signs them straight in. *Email* and *Text* open your own mail or messages app with a ready-written message; *Copy link* copies it; with SMTP set, *Send email* sends it from the app to that one person. These links don't expire; removing the name revokes them. Changing `APP_SECRET` signs everyone out and invalidates every link.
 
@@ -116,6 +116,7 @@ The key that links a conversation to a tenant is `building-unit` (`8659-4`) or j
 - `personFields`: tenant fields that belong to the person rather than the unit; "Someone new lives here" clears them
 - `form.fields`: the door form, one entry per question, in order. Each has `id` (a column key from `columns`, with `target: "tenant"` for a tenant-row column, or `h:Header text` for any other column), `kind` (`text`, `textarea`, `tel`, `email`, `date`, `number`, `checkbox`, `choice`, `select`, `tags`), `label`, `hint`, `placeholder`, `required`, `pattern` + `patternHint`, `sticky` (keep the answer for the next conversation), `list` or `options` for choices, `grouped` (chips by `tagGroups`), `onlyOn` (a tenant checkbox the form can set but never clear), and layout: `section` / `sectionHint`, `row` (questions sharing a row name sit side by side), `under` (inside the previous question's box). The **Door form** page in `/admin` edits all of this; older configs with `formFields` / `extraFields` are read as before.
 - `tagGroups`: `[{ "label": "Inside the unit", "tags": [...] }]`, how pick-many chips are grouped; tags not in any group appear under "Other"
+- `sessionDays`: how long a sign-in lasts before the canvasser signs in again (default 3, up to 30)
 - `newUnitStatus`: status given to a tenant row created from a conversation, by response
 - `contactStatus`: stale window, dead-end statuses, and label text used by the built formula
 - `tagGroups`: `[{ "label": "Inside the unit", "tags": [...] }]`, how grievance tags are grouped on the phone; tags not in any group appear under "Other"

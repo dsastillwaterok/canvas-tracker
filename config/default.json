@@ -371,5 +371,6 @@
         "row": "follow"
       }
     ]
-  }
+  },
+  "sessionDays": 3
 }

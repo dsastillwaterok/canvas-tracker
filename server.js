@@ -46,7 +46,7 @@ async function boot() {
   if (!config.form && !config.formFieldsChosen) config.formFields = [...new Set([...(config.formFields || []), ...form.DEFAULT_FIELDS.map((f) => f.id)])];
   // Settings from the per-canvass sign-in era: links no longer expire, so drop what described that.
   if (config.linkMessage && config.linkMessage.includes('{until}')) config.linkMessage = loadConfig().linkMessage;
-  delete config.event; delete config.joinNotBefore; delete config.sessionDays;
+  delete config.event; delete config.joinNotBefore;
   // Likewise the optional Residents tab: known by its default name and headers until the wizard says otherwise.
   if (!config.peopleChosen && !config.columns.people) {
     const d = loadConfig();
@@ -82,9 +82,7 @@ async function currentCanvasser(req, res) {
   const name = auth.nameFromCookie(APP_SECRET, req.cookies[auth.COOKIE]);
   if (!name) return null;
   const { canvassers } = await ctx.tracker.lists();
-  if (!canvassers.includes(name)) return null;
-  if (res) signIn(req, res, name); // renew on use, so a phone in regular use stays signed in
-  return name;
+  return canvassers.includes(name) ? name : null;
 }
 
 async function requireCanvasser(req, res, next) {
@@ -97,11 +95,12 @@ async function requireCanvasser(req, res, next) {
   } catch (e) { next(e); }
 }
 
-// A session lasts a year from its last use. It ends early if the name leaves the list.
-const SESSION_MS = 365 * 24 * 3600 * 1000;
+// A sign-in lasts a few days (config.sessionDays, default 3), then the canvasser signs in again.
+// It ends early if the name leaves the list.
+const sessionMs = () => Math.min(30, Math.max(1, parseInt(ctx.config?.sessionDays, 10) || 3)) * 24 * 3600 * 1000;
 function signIn(req, res, name) {
-  const expires = Date.now() + SESSION_MS;
-  res.cookie(auth.COOKIE, auth.cookieValue(APP_SECRET, name, expires), { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: SESSION_MS, path: '/' });
+  const ms = sessionMs();
+  res.cookie(auth.COOKIE, auth.cookieValue(APP_SECRET, name, Date.now() + ms), { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: ms, path: '/' });
 }
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function gatePage(title, body) {
@@ -135,7 +134,7 @@ const LOGIN_MINUTES = 15;
 app.get('/login', (req, res) => {
   if (!ctx.mailer) return res.redirect('/');
   res.set('Cache-Control', 'no-store').send(gatePage('Sign in', `<h1>Sign in with your email</h1>
-<p>Enter the email an organizer has on file for you. We'll send a link that signs you in on this phone.</p>
+<p>Enter the email an organizer has on file for you. We'll send a link that signs you in on this phone for the next few days.</p>
 <form method="post" action="/login">
 <div class="field"><label for="email">Email</label><input class="text" id="email" name="email" type="email" required autocomplete="email" autofocus></div>
 <div class="field"><button class="btn primary block">Email me a sign-in link</button></div>
@@ -168,7 +167,7 @@ app.get('/login/:token', async (req, res, next) => {
 
 app.get('/', async (req, res, next) => {
   try {
-    const name = await currentCanvasser(req, res);
+    const name = await currentCanvasser(req);
     res.set('Cache-Control', 'no-store');
     if (name) return res.sendFile(path.join(__dirname, 'public', 'index.html'));
     if (!ctx.configured) return gate(res, 503, 'Not ready yet', 'An organizer still has to finish setting up the app.');
