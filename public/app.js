@@ -176,7 +176,9 @@
 
   function renderList() {
     const q = S.q.trim().toLowerCase();
-    let rows = S.tenants;
+    // Moved-out and declined units stay off the list; a search still finds them, for a canvasser
+    // standing at that door (someone new may live there now).
+    let rows = q ? S.tenants : S.tenants.filter((t) => t.contactStatus !== 'Dead end');
     if (S.onlyDue) rows = rows.filter(needsKnock);
     if (q) rows = rows.filter((t) => `${t.key} ${t.name} ${t.building} ${t.unit}`.toLowerCase().includes(q));
     rows = rows.slice().sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
