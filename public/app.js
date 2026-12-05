@@ -16,9 +16,31 @@
   async function api(path, body) {
     const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401) { signedOut(); throw new Error(data.error || 'Signed out'); }
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
     return data;
   }
+
+  // Tenant details are only on screen while the sign-in is valid. When it ends (noticed by the
+  // server, by a timer, or on waking the phone) the page is wiped and replaced by the sign-in page.
+  let signingOut = false;
+  function signedOut() {
+    if (signingOut) return; signingOut = true;
+    try { document.getElementById('app').innerHTML = ''; } catch (e) { /* nothing to wipe */ }
+    location.replace('/?expired=1');
+  }
+  let expiryTimer = null;
+  function watchExpiry(at) {
+    clearTimeout(expiryTimer);
+    if (!at) return;
+    const left = at - Date.now();
+    if (left <= 0) return signedOut();
+    expiryTimer = setTimeout(signedOut, Math.min(left, 2147000000));
+  }
+  const expiredNow = () => S && S.sessionExpires && Date.now() >= S.sessionExpires;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && expiredNow()) signedOut(); });
+  // A page restored from the browser's back/forward cache re-checks with the server.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
   // A thin bar at the top while the sheet is being read or written.
   let busyCount = 0;
@@ -705,6 +727,7 @@
 
   async function refreshList() {
     const b = await api('/api/bootstrap');
+    S.sessionExpires = b.sessionExpires || 0; watchExpiry(S.sessionExpires);
     S.me = b.me; S.appName = b.appName; S.lists = b.lists; S.tenants = b.tenants; S.interactions = b.interactions || []; S.people = b.people || [];
     S.features = b.features || {}; S.formSpec = b.form || []; S.tagGroups = b.tagGroups || []; S.editable = b.editable || []; S.headers = b.headers || {}; S.neverLabel = b.neverLabel || 'No conversation logged';
     document.title = `${S.appName} canvass`;

@@ -139,6 +139,7 @@ Code map: `server.js` (routes), `lib/schema.js` (headers to columns), `lib/track
 
 ## Privacy notes
 
+- Every page and API call that shows tenant data requires a valid sign-in. When a sign-in ends, an open app wipes the screen and goes to the sign-in page (on a timer, on waking the phone, or when the server refuses a request), and tenant data is sent with `Cache-Control: no-store` so the Back button can't bring it back.
 - Tenant data stays in your Google Sheet and in the browser of a signed-in canvasser. The app server holds it in memory for 15 seconds at a time (a read cache) and logs nothing about tenants.
 - Sign-in links and cookies are signed bearer tokens; nothing is stored server-side. A personal link signs in as that person until their name is removed, so don't post those publicly (the sign-in QR is meant to be shared: it only ever emails addresses already on the list). Changing `APP_SECRET` signs everyone out.
 - The service account key gives full edit access to any sheet shared with it. Keep it in the host's secret store only.

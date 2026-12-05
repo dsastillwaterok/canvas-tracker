@@ -76,6 +76,8 @@ app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: 0, e
 app.get('/static/contact.js', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'lib', 'contact.js')));
 const VERSION = (process.env.RAILWAY_GIT_COMMIT_SHA || process.env.GIT_SHA || 'dev').slice(0, 7);
 app.use('/admin', admin.router(ctx));
+// Nothing with tenant data may be kept by the browser or a proxy: no Back-button copies after sign-out.
+app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
 async function currentCanvasser(req, res) {
   if (!ctx.configured) return null;
@@ -89,7 +91,7 @@ async function requireCanvasser(req, res, next) {
   try {
     if (!ctx.configured) return res.status(503).json({ error: 'The app is not set up yet. An organizer needs to finish setup at /admin.' });
     const name = await currentCanvasser(req);
-    if (!name) return res.status(401).json({ error: 'Not signed in. Sign in with your email.' });
+    if (!name) return res.status(401).json({ error: 'Your sign-in has ended. Sign in again.', signedOut: true });
     req.canvasser = name;
     next();
   } catch (e) { next(e); }
@@ -133,7 +135,8 @@ app.get('/c/:token', async (req, res, next) => {
 const LOGIN_MINUTES = 15;
 app.get('/login', (req, res) => {
   if (!ctx.mailer) return res.redirect('/');
-  res.set('Cache-Control', 'no-store').send(gatePage('Sign in', `<h1>Sign in with your email</h1>
+  const ended = req.query.expired ? `<p class="notice">Your sign-in ended, so the app closed. Anything you hadn't saved wasn't kept. Sign in again to carry on.</p>` : '';
+  res.set('Cache-Control', 'no-store').send(gatePage('Sign in', `${ended}<h1>Sign in with your email</h1>
 <p>Enter the email an organizer has on file for you. We'll send a link that signs you in on this phone for the next few days.</p>
 <form method="post" action="/login">
 <div class="field"><label for="email">Email</label><input class="text" id="email" name="email" type="email" required autocomplete="email" autofocus></div>
@@ -171,9 +174,9 @@ app.get('/', async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     if (name) return res.sendFile(path.join(__dirname, 'public', 'index.html'));
     if (!ctx.configured) return gate(res, 503, 'Not ready yet', 'An organizer still has to finish setting up the app.');
-    if (ctx.mailer) return res.redirect('/login');
+    if (ctx.mailer) return res.redirect('/login' + (req.query.expired ? '?expired=1' : ''));
     const [h1, p1] = GATE_DEFAULT();
-    gate(res, 200, h1, p1);
+    gate(res, 200, req.query.expired ? 'Your sign-in has ended.' : h1, p1);
   } catch (e) { next(e); }
 });
 
@@ -188,6 +191,7 @@ app.get('/api/bootstrap', requireCanvasser, async (req, res, next) => {
     const tcols = await ctx.schema.tab('tenants');
     res.json({
       me: req.canvasser,
+      sessionExpires: auth.cookieExpiry(req.cookies[auth.COOKIE]),
       appName: ctx.config.appName,
       features,
       form: form.availableFields(form.formSpec(ctx.config), { interactions: icols, tenants: tcols }),
