@@ -44,6 +44,9 @@ async function boot() {
   const config = fromSheet || loadConfig();
   // Until an organizer picks the door-form questions in the wizard, follow the defaults as they grow.
   if (!config.form && !config.formFieldsChosen) config.formFields = [...new Set([...(config.formFields || []), ...form.DEFAULT_FIELDS.map((f) => f.id)])];
+  // Settings from the per-canvass sign-in era: links no longer expire, so drop what described that.
+  if (config.linkMessage && config.linkMessage.includes('{until}')) config.linkMessage = loadConfig().linkMessage;
+  delete config.event; delete config.joinNotBefore; delete config.sessionDays;
   // Likewise the optional Residents tab: known by its default name and headers until the wizard says otherwise.
   if (!config.peopleChosen && !config.columns.people) {
     const d = loadConfig();
@@ -74,29 +77,31 @@ app.get('/static/contact.js', (req, res) => res.set('Cache-Control', 'no-cache')
 const VERSION = (process.env.RAILWAY_GIT_COMMIT_SHA || process.env.GIT_SHA || 'dev').slice(0, 7);
 app.use('/admin', admin.router(ctx));
 
-async function currentCanvasser(req) {
+async function currentCanvasser(req, res) {
   if (!ctx.configured) return null;
-  const name = auth.nameFromCookie(APP_SECRET, req.cookies[auth.COOKIE], Date.now(), epoch());
+  const name = auth.nameFromCookie(APP_SECRET, req.cookies[auth.COOKIE]);
   if (!name) return null;
   const { canvassers } = await ctx.tracker.lists();
-  return canvassers.includes(name) ? name : null;
+  if (!canvassers.includes(name)) return null;
+  if (res) signIn(req, res, name); // renew on use, so a phone in regular use stays signed in
+  return name;
 }
 
 async function requireCanvasser(req, res, next) {
   try {
     if (!ctx.configured) return res.status(503).json({ error: 'The app is not set up yet. An organizer needs to finish setup at /admin.' });
     const name = await currentCanvasser(req);
-    if (!name) return res.status(401).json({ error: 'Not signed in. Open your personal link.' });
+    if (!name) return res.status(401).json({ error: 'Not signed in. Sign in with your email.' });
     req.canvasser = name;
     next();
   } catch (e) { next(e); }
 }
 
-const DAY = 24 * 3600 * 1000;
-function sessionDays() { return Math.min(7, Math.max(1, parseInt(ctx.config?.sessionDays, 10) || 3)); }
-const epoch = () => (ctx.config?.event?.issued) || 0; // the current canvass; see lib/auth.js
-function signIn(req, res, name, expires) {
-  res.cookie(auth.COOKIE, auth.cookieValue(APP_SECRET, name, expires, epoch()), { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: Math.max(0, expires - Date.now()), path: '/' });
+// A session lasts a year from its last use. It ends early if the name leaves the list.
+const SESSION_MS = 365 * 24 * 3600 * 1000;
+function signIn(req, res, name) {
+  const expires = Date.now() + SESSION_MS;
+  res.cookie(auth.COOKIE, auth.cookieValue(APP_SECRET, name, expires), { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: SESSION_MS, path: '/' });
 }
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function gatePage(title, body) {
@@ -106,19 +111,21 @@ function gatePage(title, body) {
 // The locked-out screen. Offers email sign-in when the app can send mail.
 function gate(res, status, headline, detail) {
   const loginBit = ctx.mailer
-    ? `<p><a class="btn primary block" href="/login">Sign in with your email</a></p><p class="hint">We'll email you a link that signs you in for the next few days.</p>`
+    ? `<p><a class="btn primary block" href="/login">Sign in with your email</a></p><p class="hint">Works for anyone an organizer has added to the canvasser list.</p>`
     : '';
   res.status(status).set('Cache-Control', 'no-store').send(gatePage('Sign in', `<h1>${esc(headline)}</h1><p>${esc(detail)}</p>${loginBit}`));
 }
-const GATE_DEFAULT = ['Scan the code for this canvass to sign in.', 'Organizers show a QR code at each canvass; scanning it signs you in until the canvass ends. Missed it? Ask an organizer for the link.'];
+const GATE_DEFAULT = () => ctx.mailer
+  ? ['Sign in to canvass', 'Enter the email an organizer has on file for you and we\'ll send you a sign-in link.']
+  : ['Sign in to canvass', 'Open the personal link an organizer sent you. Don\'t have one? Ask an organizer.'];
 
 app.get('/c/:token', async (req, res, next) => {
   try {
     if (!ctx.configured) return gate(res, 503, 'Not ready yet', 'An organizer still has to finish setting up the app.');
     const { canvassers } = await ctx.tracker.lists();
-    const r = auth.resolvePersonalToken(APP_SECRET, req.params.token, canvassers, Date.now(), epoch());
-    if (!r.name) return gate(res, 410, r.reason, 'Links are issued per canvass and stop working when it ends.');
-    signIn(req, res, r.name, r.expires);
+    const r = auth.resolvePersonalToken(APP_SECRET, req.params.token, canvassers);
+    if (!r.name) return gate(res, 410, r.reason, ctx.mailer ? 'You can sign in with your email instead.' : 'Ask an organizer for a new link.');
+    signIn(req, res, r.name);
     res.redirect('/');
   } catch (e) { next(e); }
 });
@@ -128,7 +135,7 @@ const LOGIN_MINUTES = 15;
 app.get('/login', (req, res) => {
   if (!ctx.mailer) return res.redirect('/');
   res.set('Cache-Control', 'no-store').send(gatePage('Sign in', `<h1>Sign in with your email</h1>
-<p>Enter the email an organizer has on file for you. We'll send a link that signs you in for ${sessionDays()} day${sessionDays() === 1 ? '' : 's'}.</p>
+<p>Enter the email an organizer has on file for you. We'll send a link that signs you in on this phone.</p>
 <form method="post" action="/login">
 <div class="field"><label for="email">Email</label><input class="text" id="email" name="email" type="email" required autocomplete="email" autofocus></div>
 <div class="field"><button class="btn primary block">Email me a sign-in link</button></div>
@@ -154,60 +161,20 @@ app.get('/login/:token', async (req, res, next) => {
     const { canvassers } = await ctx.tracker.lists();
     const r = auth.resolveLoginToken(APP_SECRET, req.params.token, canvassers);
     if (!r.name) return gate(res, 410, r.reason, 'Sign-in links work once, within a few minutes of being sent.');
-    const ev = ctx.config.event && ctx.config.event.expires > Date.now() ? ctx.config.event : null;
-    signIn(req, res, r.name, ev ? ev.expires : Date.now() + sessionDays() * DAY);
+    signIn(req, res, r.name);
     res.redirect('/');
-  } catch (e) { next(e); }
-});
-
-// ---- self-registration ----------------------------------------------------------
-const joinPage = (body) => gatePage('Sign in to canvass', body);
-const fmtUntil = (ms) => new Date(ms).toLocaleString('en-US', { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: ctx.config?.timeZone || 'UTC' });
-async function emailColumn() { return (await ctx.schema.tab('lists')).canvasserEmails >= 0; }
-app.get('/join/:token', async (req, res, next) => {
-  try {
-    if (!ctx.configured) return res.status(503).send(joinPage('<h1>Not ready yet</h1><p>An organizer still has to finish setting up the app.</p>'));
-    const t = auth.parseJoinToken(APP_SECRET, req.params.token, { notBefore: ctx.config.joinNotBefore || 0 });
-    if (!t.ok) return gate(res, 410, t.reason, 'Sign-up links are made per canvass and stop working when it ends.');
-    if (await currentCanvasser(req)) return res.redirect('/'); // already signed in on this phone
-    const needEmail = await emailColumn();
-    res.set('Cache-Control', 'no-store');
-    res.send(joinPage(`<h1>Sign in to canvass</h1>
-<p>${needEmail ? 'Your email is how we recognize you next time; your name is how conversations you log get credited.' : 'Your name is how conversations you log get credited.'}</p>
-<form method="post" action="/join/${esc(req.params.token)}">
-${needEmail ? '<div class="field"><label for="email">Email</label><input class="text" id="email" name="email" type="email" required autocomplete="email" autofocus></div>' : ''}
-<div class="field"><label for="name">Your name</label><input class="text" id="name" name="name" required autocomplete="name" placeholder="First name and last initial is fine" ${needEmail ? '' : 'autofocus'}></div>
-<div class="field"><button class="btn primary block">Sign me in</button></div>
-</form>
-<p class="hint">Signed in until ${esc(fmtUntil(t.expires))}.</p>`));
-  } catch (e) { next(e); }
-});
-app.post('/join/:token', express.urlencoded({ extended: false }), async (req, res, next) => {
-  try {
-    if (!ctx.configured) return res.status(503).send(joinPage('<h1>Not ready yet</h1>'));
-    const t = auth.parseJoinToken(APP_SECRET, req.params.token, { notBefore: ctx.config.joinNotBefore || 0 });
-    if (!t.ok) return gate(res, 410, t.reason, 'Sign-up links are made per canvass and stop working when it ends.');
-    const name = String(req.body.name || '').trim().slice(0, 80);
-    const email = String(req.body.email || '').trim().toLowerCase().slice(0, 120);
-    const needEmail = await emailColumn();
-    if (!name || (needEmail && !email)) return res.status(400).send(joinPage(`<h1>${needEmail ? 'Name and email are both needed' : 'Name is required'}</h1><p><a href="">Try again</a></p>`));
-    const c = await ctx.tracker.addCanvasser(name, email);
-    signIn(req, res, c.name, t.expires);
-    res.send(joinPage(`<h1>You're in, ${esc(c.name.split(' ')[0])}.</h1>
-<p>Signed in on this phone until ${esc(fmtUntil(t.expires))}. Use Share > <strong>Add to Home Screen</strong> so the app is one tap away.</p>
-<p>At the next canvass, scan the new code${ctx.mailer && c.email ? ' or sign in with your email' : ''}.</p>
-<p><a class="btn primary block" href="/">Open the app</a></p>`));
   } catch (e) { next(e); }
 });
 
 app.get('/', async (req, res, next) => {
   try {
-    const name = await currentCanvasser(req);
+    const name = await currentCanvasser(req, res);
     res.set('Cache-Control', 'no-store');
     if (name) return res.sendFile(path.join(__dirname, 'public', 'index.html'));
     if (!ctx.configured) return gate(res, 503, 'Not ready yet', 'An organizer still has to finish setting up the app.');
-    if (req.cookies[auth.COOKIE]) return gate(res, 200, 'Your sign-in has ended.', 'Sign-in is granted per canvass and ends with it. Scan the code for this canvass' + (ctx.mailer ? ', sign in with your email,' : '') + ' or ask an organizer for a link.');
-    gate(res, 200, GATE_DEFAULT[0], GATE_DEFAULT[1]);
+    if (ctx.mailer) return res.redirect('/login');
+    const [h1, p1] = GATE_DEFAULT();
+    gate(res, 200, h1, p1);
   } catch (e) { next(e); }
 });
 

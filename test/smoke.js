@@ -222,13 +222,13 @@ const seed = require('./seed');
   assert.strictEqual(auth.resolvePersonalToken('s3cret', tok, lists.canvassers, now).name, 'Ben K');
   assert.strictEqual(auth.resolvePersonalToken('s3cret', tok, lists.canvassers, now).expires, now + 3 * DAY);
   assert.match(auth.resolvePersonalToken('s3cret', tok, lists.canvassers, now + 4 * DAY).reason, /expired/);
-  assert.match(auth.resolvePersonalToken('other', tok, lists.canvassers, now).reason, /earlier canvass/);
-  assert.match(auth.resolvePersonalToken('s3cret', tok.slice(0, -1) + 'x', lists.canvassers, now).reason, /earlier canvass/, 'a bad signature reads as an old link: the likelier cause');
+  assert.match(auth.resolvePersonalToken('other', tok, lists.canvassers, now).reason, /no longer works/);
+  assert.match(auth.resolvePersonalToken('s3cret', tok.slice(0, -1) + 'x', lists.canvassers, now).reason, /no longer works/, 'a bad signature reads as an old link: the likelier cause');
   assert.match(auth.resolvePersonalToken('s3cret', tok, ['Someone Else'], now).reason, /no longer active/);
   // Starting a new canvass (a new epoch) invalidates the old canvass's links and sessions.
   const tokE = auth.personalToken('s3cret', 'Ben K', now + DAY, 111);
   assert.strictEqual(auth.resolvePersonalToken('s3cret', tokE, lists.canvassers, now, 111).name, 'Ben K');
-  assert.match(auth.resolvePersonalToken('s3cret', tokE, lists.canvassers, now, 222).reason, /earlier canvass/);
+  assert.match(auth.resolvePersonalToken('s3cret', tokE, lists.canvassers, now, 222).reason, /no longer works/);
   assert.strictEqual(auth.nameFromCookie('s3cret', auth.cookieValue('s3cret', 'Ben K', now + DAY, 111), now, 222), null);
   assert.match(auth.personalLink('https://x.org/', 's3cret', 'Ben K', now + DAY), /^https:\/\/x\.org\/c\/[A-Za-z0-9_-]{12}\.\d+\.[A-Za-z0-9_-]{24}$/);
   // Cookies carry the same expiry.
@@ -245,13 +245,9 @@ const seed = require('./seed');
   assert.match(auth.resolveLoginToken('s3cret', lt2, lists.canvassers, now + 2000).reason, /expired/);
   assert.match(auth.resolveLoginToken('s3cret', tok, lists.canvassers, now).reason, /not valid/, 'a personal link is not a login link');
 
-  // Sign-up links: valid, expired, cancelled, tampered.
-  const jt = auth.joinToken('s3cret', now, now + 86400e3);
-  assert.strictEqual(auth.parseJoinToken('s3cret', jt, { now: now + 1000 }).ok, true);
-  assert.match(auth.parseJoinToken('s3cret', jt, { now: now + 2 * 86400e3 }).reason, /expired/);
-  assert.match(auth.parseJoinToken('s3cret', jt, { now: now + 1000, notBefore: now + 1 }).reason, /cancelled/);
-  assert.strictEqual(auth.parseJoinToken('s3cret', jt.slice(0, -1) + 'x', { now }).ok, false);
-  assert.strictEqual(auth.parseJoinToken('other', jt, { now }).ok, false);
+  // Personal links from /admin don't expire.
+  const forever = auth.personalToken('s3cret', 'Ben K', 0);
+  assert.strictEqual(auth.resolvePersonalToken('s3cret', forever, lists.canvassers, now + 3650 * DAY).name, 'Ben K');
   // Self-registration adds to the Lists tab once, fills a blank email, never duplicates.
   const added = await tr.addCanvasser('Zed Q', 'zed@example.org');
   assert.strictEqual(added.created, true);

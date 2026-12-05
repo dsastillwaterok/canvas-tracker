@@ -13,12 +13,12 @@ Built for the Woodland Manor campaign of the Oklahoma Tenants Union. Made to be 
 - **Edit details** from the phone: status, tags, contact info, notes.
 - **Someone new lives here**: when a tenant moves out, one action clears the person-level fields (name, contact details, consents, group chat and the like, listed in `personFields`), writes who was there before into Notes, clears the unit's other residents, and keeps the unit's grievances and conversation history.
 
-No Google sign-in and no passwords. Before each canvass an organizer shows a QR code; scanning it signs a canvasser in until the canvass ends (a few days), then everyone's access lapses on its own. Removing a name from the sheet revokes it at once.
+No Google sign-in and no passwords. The canvasser list in the sheet is the gate: a canvasser enters their email, and a one-time sign-in link is sent only if that email is on the list. The phone then stays signed in. Removing a name from the sheet signs that person out everywhere.
 
 ## What organizers get
 
 - The sheet, exactly as before. The app adds rows and edits cells; formulas, filters and the Dashboard keep working.
-- `/admin`: a setup wizard, a door-form builder (questions, order, wording, kinds, validation), the sign-in QR code for the current canvass, a link per person for anyone who can't scan, and an overview of which fields are in use.
+- `/admin`: a setup wizard, a door-form builder (questions, order, wording, kinds, validation), a printable QR code for the sign-in page, a personal link per canvasser, and an overview of which fields are in use.
 - Settings stored in a hidden tab inside the sheet, so they move with the data if the sheet changes hands.
 
 ## Set it up
@@ -74,15 +74,11 @@ If the sheet already matches the default layout (the Woodland Manor one, headers
 
 ### 5. Canvassers and signing in
 
-Sign-in is granted per canvass, not per person forever. Open **This canvass** in `/admin`:
+The **Canvassers** step in `/admin` is the list of who may sign in: names, and the email each person will sign in with (stored on the lists tab; emails go in a "Canvasser email" column if the sheet has one). Removing a name signs that person out on every phone.
 
-- It shows a **QR code** (and the link behind it) for the current canvass, good for the default lifetime you set on the Canvassers step (3 days out of the box, up to a week). Project it at the kickoff, print the full-screen version, or paste the link into the group chat. Whoever scans it enters their email and name and is signed in until the canvass ends. A known email signs in as that person, whatever name they typed; a new email is added to the lists tab. Nothing is emailed to anyone automatically, so people who skip an event never hear about it.
-- **Start a new sign-up link** before the next canvass. It signs everyone out: the old code, every personal link, and every phone that used them.
-- **Links for one person**, for anyone who can't scan: *Email* and *Text* open your own mail or messages app with a ready-written message; *Copy link* copies it. These expire with the canvass too.
+**Email sign-in** (needs the SMTP variables below). The sign-in page asks for an email. If it's on the list, the app emails a link that works once, within 15 minutes; tapping it signs that phone in, and it stays signed in for a year from its last use. An email that isn't on the list gets the same "check your email" screen and nothing is sent, so the page can't be used to find out who's on the list. **Sign-in** in `/admin` shows a QR code for that page that never changes: print it, project it, post it in the group chat.
 
-The skippable **Canvassers** step is the list of who may sign in, with their emails (stored on the lists tab; emails go in a "Canvasser email" column if the sheet has one), the default canvass length, and the message template.
-
-**Email sign-in (optional).** Set the SMTP variables below and two things appear: a *Send email* button per person on This canvass, and *Sign in with your email* on the locked screen, which emails a one-time link (good for 15 minutes) to anyone whose email is on the list. That's the way back in for someone who left before the QR code went up.
+**Personal links**, for anyone without an email or without SMTP set up: **Sign-in** lists a link per canvasser that signs them straight in. *Email* and *Text* open your own mail or messages app with a ready-written message; *Copy link* copies it; with SMTP set, *Send email* sends it from the app to that one person. These links don't expire; removing the name revokes them. Changing `APP_SECRET` signs everyone out and invalidates every link.
 
 | Name | What |
 |---|---|
@@ -136,14 +132,14 @@ npm run dev:blank    # mock blank sheet, to try the build wizard
 npm test             # tracker, schema, wizard logic, auth
 ```
 
-Local URLs: `http://localhost:3000/admin?key=dev`. The sign-in QR and personal links are under This canvass.
+Local URLs: `http://localhost:3000/admin?key=dev`. The sign-in QR and personal links are under Sign-in.
 
 Code map: `server.js` (routes), `lib/schema.js` (headers to columns), `lib/tracker.js` (read/write logic), `lib/setup.js` (inspect, guess, build, saved settings), `lib/admin.js` (organizer pages), `lib/auth.js` (links and cookies), `public/` (the canvasser UI, one file of plain JS).
 
 ## Privacy notes
 
 - Tenant data stays in your Google Sheet and in the browser of a signed-in canvasser. The app server holds it in memory for 15 seconds at a time (a read cache) and logs nothing about tenants.
-- Sign-in links and cookies are signed bearer tokens that expire with the canvass; nothing is stored server-side. Anyone with a live personal link can log as that person, so don't post those publicly (the QR link is meant to be shared, and only creates or matches a name). Starting a new canvass, or changing `APP_SECRET`, signs everyone out.
+- Sign-in links and cookies are signed bearer tokens; nothing is stored server-side. A personal link signs in as that person until their name is removed, so don't post those publicly (the sign-in QR is meant to be shared: it only ever emails addresses already on the list). Changing `APP_SECRET` signs everyone out.
 - The service account key gives full edit access to any sheet shared with it. Keep it in the host's secret store only.
 - This repo's sample data is invented. Keep it that way in your fork: never commit a real sheet export.
 
