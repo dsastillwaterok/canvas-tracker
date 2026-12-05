@@ -48,15 +48,18 @@
     return h`<span class="plate ${size}">${b}${unit}</span>`;
   }
 
+  // The "no conversation logged" label comes from the settings; older sheets said "Never contacted".
+  const isNever = (cs) => !!cs && (cs === S.neverLabel || cs === 'Never contacted' || cs === 'No conversation logged');
+
   function statusClass(cs) {
     if (!cs) return 'plain';
     if (cs === 'Dead end') return 'stop';
-    if (cs === 'Never contacted' || cs.startsWith('Overdue')) return 'go';
+    if (isNever(cs) || cs.startsWith('Overdue')) return 'go';
     return 'wait';
   }
   const statusChip = (cs) => cs ? h`<span class="status ${statusClass(cs)}">${esc(cs)}</span>` : '';
 
-  const needsKnock = (t) => t.contactStatus === 'Never contacted' || (t.contactStatus || '').startsWith('Overdue');
+  const needsKnock = (t) => isNever(t.contactStatus) || (t.contactStatus || '').startsWith('Overdue');
 
   const sticky = {
     get() { try { return JSON.parse(localStorage.getItem('canvass.sticky') || '{}'); } catch { return {}; } },
@@ -701,7 +704,7 @@
   async function refreshList() {
     const b = await api('/api/bootstrap');
     S.me = b.me; S.appName = b.appName; S.lists = b.lists; S.tenants = b.tenants; S.interactions = b.interactions || []; S.people = b.people || [];
-    S.features = b.features || {}; S.formSpec = b.form || []; S.tagGroups = b.tagGroups || []; S.editable = b.editable || []; S.headers = b.headers || {};
+    S.features = b.features || {}; S.formSpec = b.form || []; S.tagGroups = b.tagGroups || []; S.editable = b.editable || []; S.headers = b.headers || {}; S.neverLabel = b.neverLabel || 'No conversation logged';
     document.title = `${S.appName} canvass`;
   }
 

@@ -160,7 +160,7 @@
     ],
     "labels": {
       "deadEnd": "Dead end",
-      "never": "Never contacted",
+      "never": "No conversation logged",
       "overdue": "Overdue",
       "recent": "Contacted {days} days ago"
     }

@@ -192,6 +192,7 @@ app.get('/api/bootstrap', requireCanvasser, async (req, res, next) => {
       features,
       form: form.availableFields(form.formSpec(ctx.config), { interactions: icols, tenants: tcols }),
       tagGroups: ctx.config.tagGroups || [],
+      neverLabel: ((ctx.config.contactStatus || {}).labels || {}).never || 'No conversation logged',
       headers: ctx.config.columns.tenants, // sheet header per tenant field, for labels on the phone
       editable: ctx.config.editableFields || [],
       lists,
