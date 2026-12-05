@@ -84,6 +84,16 @@ const seed = require('./seed');
   assert.strictEqual(rep.history.length, before.history.length, 'history stays with the unit');
   assert.strictEqual(rep.people.length, 0, 'the old household\'s other residents are cleared');
   assert.strictEqual((await tr.tenants()).length, 8, 'no new row');
+  // The whole old record is kept on the Former tenants tab, household included.
+  const former = await store.getValues("'Former tenants'!A1:AH10");
+  const fh = former[0].map((h) => h.toLowerCase());
+  const opalRow = former.find((r) => r[fh.indexOf('name')] === 'Opal Brandt');
+  assert.ok(opalRow, 'old tenant archived');
+  assert.strictEqual(opalRow[fh.indexOf('was')], 'Main contact');
+  assert.strictEqual(opalRow[fh.indexOf('replaced by')], 'Nadia Oyelaran');
+  assert.strictEqual(opalRow[fh.indexOf('phone')], before.phone, 'contact details kept');
+  assert.strictEqual(opalRow[fh.indexOf('status')], before.status, 'every column kept as it was');
+  assert.ok(former.some((r) => r[fh.indexOf('was')] === 'Household member'), 'household archived');
 
   // Tags picked on the door form replace the tenant's set; omitting them leaves it alone.
   await tr.logInteraction({ building: '8663', unit: '13', canvasser: 'Ben K', type: 'Text', response: 'Talked', grievanceTypes: ['Pests', 'Heating'] });

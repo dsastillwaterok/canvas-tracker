@@ -265,7 +265,7 @@
             ${renderEdit(t)}
           </details>` : ''}
           <details class="more" id="replaceDetails" ${S.replacing ? 'open' : ''}><summary>Someone new lives here</summary>
-            <p class="hint" style="margin:8px 0">Use this when ${esc(t.name || 'the previous tenant')} has moved out. Their name, contact details and consents are cleared and noted in Notes; the unit's grievances and conversation history stay.</p>
+            <p class="hint" style="margin:8px 0">Use this when ${esc(t.name || 'the previous tenant')} has moved out. Their whole record, and their household members, move to the Former tenants tab in the sheet; this unit then starts fresh for the new tenant. The unit's grievances and conversation history stay.</p>
             <div class="field"><label for="newName">New tenant's name</label><input class="text" id="newName" autocapitalize="words" value="${esc(S.newName || '')}"></div>
             <div class="field"><button class="btn" id="replaceTenant" ${S.replacingBusy ? 'disabled' : ''}>${S.replacingBusy ? 'Updating…' : 'Replace the tenant'}</button></div>
           </details>
