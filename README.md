@@ -78,7 +78,7 @@ The **Canvassers** step in `/admin` is the list of who may sign in: names, and t
 
 **Email sign-in** (needs the SMTP variables below). The sign-in page asks for an email. If it's on the list, the app emails a link that works once, within 15 minutes; tapping it signs that phone in for 3 days (`sessionDays` in the settings, up to 30), after which they sign in again. An email that isn't on the list gets the same "check your email" screen and nothing is sent, so the page can't be used to find out who's on the list. **Sign-in** in `/admin` shows a QR code for that page that never changes: print it, project it, post it in the group chat.
 
-**Personal links**, for anyone without an email or without SMTP set up: **Sign-in** lists a link per canvasser that signs them straight in. *Email* and *Text* open your own mail or messages app with a ready-written message; *Copy link* copies it; with SMTP set, *Send email* sends it from the app to that one person. These links don't expire; removing the name revokes them. Changing `APP_SECRET` signs everyone out and invalidates every link.
+**Personal links**, for anyone without an email or without SMTP set up: **Sign-in** lists a link per canvasser that signs them straight in. One *Send link* button per person: with SMTP set and an email on file, the app emails it to that one person (it becomes *Resend link* afterwards); otherwise it opens the phone's share sheet with the message written. These links don't expire; removing the name revokes them. Changing `APP_SECRET` signs everyone out and invalidates every link.
 
 | Name | What |
 |---|---|
