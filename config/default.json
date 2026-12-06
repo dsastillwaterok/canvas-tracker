@@ -38,7 +38,9 @@
       "lastResponse": "Last response",
       "contacts": "Contacts logged",
       "contactStatus": "Contact status",
-      "key": "Unit key"
+      "key": "Unit key",
+      "leadership": "Leadership signals",
+      "namedCount": "Times named by neighbors"
     },
     "interactions": {
       "date": "Date",
@@ -52,7 +54,8 @@
       "followUp": "Follow-up needed",
       "followUpDate": "Follow-up date",
       "done": "Follow-up done?",
-      "key": "Unit key"
+      "key": "Unit key",
+      "named": "Neighbors they named"
     },
     "people": {
       "building": "Building",
@@ -76,7 +79,8 @@
       "links": "Personal form link",
       "stay": "Planning to stay",
       "grievanceTypes": "Grievance type",
-      "buildings": "Building"
+      "buildings": "Building",
+      "leadership": "Leadership signal"
     }
   },
   "checkboxFields": {
@@ -104,7 +108,8 @@
       "lastResponse",
       "contacts",
       "contactStatus",
-      "key"
+      "key",
+      "namedCount"
     ],
     "interactions": [
       "key"
@@ -125,7 +130,8 @@
     "grievanceTypes",
     "grievances",
     "connected",
-    "notes"
+    "notes",
+    "leadership"
   ],
   "personFields": [
     "name",
@@ -215,6 +221,30 @@
         "Retaliation",
         "Abatement / inspections"
       ]
+    },
+    {
+      "label": "Following",
+      "tags": [
+        "Supportive neighbor",
+        "Eager communicator",
+        "Neighbors go to them",
+        "Brought others to an action"
+      ]
+    },
+    {
+      "label": "Initiative",
+      "tags": [
+        "Self-activating",
+        "Confident in action",
+        "Gumshoe",
+        "Attentive to problems"
+      ]
+    },
+    {
+      "label": "Context",
+      "tags": [
+        "Long-term tenant (4+ years)"
+      ]
     }
   ],
   "defaultLists": {
@@ -284,7 +314,18 @@
       "Retaliation",
       "Abatement / inspections"
     ],
-    "buildings": []
+    "buildings": [],
+    "leadership": [
+      "Supportive neighbor",
+      "Eager communicator",
+      "Neighbors go to them",
+      "Brought others to an action",
+      "Self-activating",
+      "Confident in action",
+      "Gumshoe",
+      "Attentive to problems",
+      "Long-term tenant (4+ years)"
+    ]
   },
   "linkMessage": "Hi {name}, here is your link for the {appName} canvass app:\n\n{link}\n\nOpen it on your phone and use Share > Add to Home Screen so the app is one tap away. It signs you in as you, so please don't forward it. Reply here with any questions.",
   "form": {
@@ -317,6 +358,13 @@
         "placeholder": "Grievances, how they feel about the union, anything worth remembering"
       },
       {
+        "id": "named",
+        "kind": "text",
+        "label": "Who do neighbors go to when something goes wrong?",
+        "hint": "names they mentioned, separated by commas",
+        "placeholder": "e.g. Linda Strummer, the man in 12"
+      },
+      {
         "id": "grievanceTypes",
         "target": "tenant",
         "kind": "tags",
@@ -324,6 +372,15 @@
         "grouped": true,
         "label": "Grievances they raised",
         "hint": "tap all that apply"
+      },
+      {
+        "id": "leadership",
+        "target": "tenant",
+        "kind": "tags",
+        "list": "leadership",
+        "grouped": true,
+        "label": "Leadership signals",
+        "hint": "only what you saw or they told you"
       },
       {
         "id": "phone",

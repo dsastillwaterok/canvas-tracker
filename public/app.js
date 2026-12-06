@@ -261,6 +261,9 @@
             ${p.phone ? (S.features.okPhone && !p.okPhone ? h`<span class="hint">${esc(p.phone)} (not OK'd for calls)</span>` : h`<a class="tel" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a>`) : ''}
             ${p.email ? (S.features.okEmail && !p.okEmail ? h`<span class="hint">${esc(p.email)} (not OK'd for email)</span>` : h`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`) : ''}
             ${p.notes ? h`<span class="hint">${esc(p.notes)}</span>` : ''}</div>`).join('')}</div>` : ''}
+        ${(t.leadership || []).length || t.namedCount ? h`<div class="section"><h2>Leadership</h2>
+          ${t.namedCount ? h`<p class="detail" style="margin:0 0 8px">Named by neighbors ${t.namedCount} ${t.namedCount === 1 ? 'time' : 'times'}</p>` : ''}
+          ${(t.leadership || []).length ? h`<div class="chips">${t.leadership.map((g) => h`<span class="tag">${esc(g)}</span>`).join('')}</div>` : ''}</div>` : ''}
         ${(t.grievanceTypes || []).length || t.grievances ? h`<div class="section"><h2>Grievances</h2>
           ${(t.grievanceTypes || []).length ? h`<div class="chips">${t.grievanceTypes.map((g) => h`<span class="tag">${esc(g)}</span>`).join('')}</div>` : ''}
           ${t.grievances ? h`<p class="detail">${esc(t.grievances)}</p>` : ''}</div>` : ''}
@@ -461,7 +464,7 @@
     const can = (f) => S.editable.includes(f) && S.features[f];
     const e = S.edit || (S.edit = {
       name: t.name || '', phone: t.phone || '', email: t.email || '', okPhone: !!t.okPhone, okEmail: !!t.okEmail, status: t.status || '', groupChat: !!t.groupChat,
-      socialLead: !!t.socialLead, grievanceTypes: (t.grievanceTypes || []).slice(), accessibility: t.accessibility || '',
+      socialLead: !!t.socialLead, grievanceTypes: (t.grievanceTypes || []).slice(), leadership: (t.leadership || []).slice(), accessibility: t.accessibility || '',
       notes: t.notes || '', connected: t.connected || '', housing: t.housing || '', residents: t.residents || '', grievances: t.grievances || '',
     });
     return h`
@@ -482,6 +485,7 @@
       ${can('housing') ? h`<div class="field"><span class="lbl">Housing assistance</span><div class="choices" data-echoice="housing">
         ${(S.lists.stay || ['Yes', 'No', 'Unsure']).map((v) => h`<button type="button" data-val="${esc(v)}" aria-pressed="${e.housing === v}">${esc(v)}</button>`).join('')}</div></div>` : ''}
       ${can('grievanceTypes') ? h`<div class="field"><span class="lbl">Grievance types</span>${tagPicker('data-etags="grievanceTypes"', e.grievanceTypes)}</div>` : ''}
+      ${can('leadership') ? h`<div class="field"><span class="lbl">Leadership signals</span>${tagPicker('data-etags="leadership"', e.leadership, S.lists.leadership || [], true)}</div>` : ''}
       ${can('grievances') ? h`<div class="field"><label for="e_griev">Grievances</label><textarea class="textarea" id="e_griev">${esc(e.grievances)}</textarea></div>` : ''}
       ${can('groupChat') || can('socialLead') ? h`<div class="field">
         ${can('groupChat') ? h`<label class="toggle"><input type="checkbox" id="e_groupChat" ${e.groupChat ? 'checked' : ''}> In the group chat</label>` : ''}

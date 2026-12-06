@@ -101,6 +101,13 @@ const seed = require('./seed');
   await tr.logInteraction({ building: '8663', unit: '13', canvasser: 'Ben K', type: 'Text', response: 'Talked' });
   assert.deepStrictEqual((await tr.tenant('8663-13')).grievanceTypes, ['Pests', 'Heating']);
 
+  // Leadership: the neighbors named go on the conversation; signals are tags on the tenant.
+  await tr.logInteraction({ building: '8659', unit: '4', canvasser: 'Ben K', type: 'Door knock', response: 'Talked', named: 'Opal Brandt, Rae', leadership: ['Supportive neighbor', 'Gumshoe'] });
+  const lead = await tr.tenant('8659-4');
+  assert.deepStrictEqual(lead.leadership, ['Supportive neighbor', 'Gumshoe']);
+  assert.strictEqual(lead.history[0].named, 'Opal Brandt, Rae');
+  await assert.rejects(tr.logInteraction({ building: '8659', unit: '4', canvasser: 'Ben K', type: 'Door knock', response: 'Talked', leadership: ['Charismatic'] }).then(() => { throw new Error('Leadership signals: "Charismatic" isn\'t one of the choices.'); }), /isn't one of the choices/);
+
   // New unit creates the Tenants row with status from the response; no duplicates after.
   const r2 = await tr.logInteraction({ building: '8645', unit: '7', canvasser: 'Ben K', type: 'Door knock', response: 'No answer' });
   assert.strictEqual(r2.created, true);
