@@ -518,7 +518,7 @@
       try {
         const t = await api('/api/tenant/' + encodeURIComponent(S.tenant.key) + '/replace', { name });
         S.tenant = t; S.replacing = false; S.newName = ''; S.replacingBusy = false; S.form = blankForm(t); S.edit = null; S.editing = false;
-        toast('Tenant replaced'); await refreshList(); render();
+        mergeTenant(t); toast('Tenant replaced'); render(); refreshLater();
       } catch (e) { S.replacingBusy = false; render(); toast(e.message); }
       finally { wait(null); }
     });
@@ -658,6 +658,22 @@
     </div>`;
   }
 
+  // Fold a tenant the server just returned (row, history, household) into the local copy, so
+  // the phone can show it right away instead of waiting to download every tenant again.
+  function mergeTenant(t) {
+    if (!t || !t.key) return;
+    const { history, people, ...row } = t;
+    const i = S.tenants.findIndex((x) => x.key === t.key);
+    if (i >= 0) S.tenants[i] = row; else S.tenants.push(row);
+    S.interactions = (S.interactions || []).filter((x) => x.key !== t.key).concat((history || []).slice().reverse());
+    S.people = (S.people || []).filter((x) => x.key !== t.key).concat((people || []).map((p) => ({ ...p, key: t.key })));
+  }
+
+  // Pick up everyone else's changes without making the canvasser wait for them.
+  function refreshLater() {
+    refreshList().then(() => { if (S.view === 'list') render(); }).catch(() => {});
+  }
+
   // What the server's /api/tenant returns, assembled from what bootstrap already sent.
   function localTenant(key) {
     const t = S.tenants.find((x) => x.key === key);
@@ -709,8 +725,10 @@
       sticky.set({ building: f.building, values: stickyValues(f) });
       S.saving = false; render();
       toast(r.created ? 'Saved. New unit added.' : 'Saved');
-      await refreshList();
+      mergeTenant(r.tenant);
+      if (f.building && S.lists.buildings && !S.lists.buildings.includes(f.building)) S.lists.buildings.push(f.building);
       go({ view: 'tenant', key: r.key }, { replace: true });
+      refreshLater();
     } catch (e) { S.saving = false; S.error = e.message; render(); }
     finally { busy(false); wait(null); }
   }
@@ -724,7 +742,7 @@
       for (const [k, v] of Object.entries(S.edit)) if (S.editable.includes(k) && S.features[k]) payload[k] = v;
       const t = await api('/api/tenant/' + encodeURIComponent(S.tenant.key), payload);
       S.tenant = t; S.edit = null; S.editing = false; toast('Details saved');
-      await refreshList(); render();
+      mergeTenant(t); render(); refreshLater();
     } catch (e) { toast(e.message); }
     finally { wait(null); }
   }
