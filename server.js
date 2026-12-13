@@ -1,6 +1,7 @@
 const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
+const compression = require('compression');
 const { SheetStore, MockStore } = require('./lib/sheets');
 const { Schema, loadConfig } = require('./lib/schema');
 const { Tracker } = require('./lib/tracker');
@@ -68,6 +69,8 @@ async function boot() {
 }
 
 const app = express();
+// The tenant list goes to phones on cell signal at the door; gzip cuts it to a fraction.
+app.use(compression());
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '64kb' }));
 app.use(cookieParser());
