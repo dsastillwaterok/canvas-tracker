@@ -185,6 +185,8 @@
   }
   window.addEventListener('popstate', (e) => { if (e.state) applyState(e.state, e.state.focus); else applyState({ view: 'list' }); });
 
+  let searchTimer = null;
+
   // ---- rendering ---------------------------------------------------------------
   let lastView = null;
   function render() {
@@ -501,7 +503,18 @@
   function bind() {
     const on = (sel, ev, fn) => { const el = $app.querySelector(sel); if (el) el.addEventListener(ev, fn); };
 
-    on('#q', 'input', (e) => { S.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $app.querySelector('#q'); q.focus(); q.setSelectionRange(pos, pos); });
+    // Redraw once typing pauses, not on every letter: with a few hundred units, redrawing the
+    // whole list per keystroke makes typing lag on older phones.
+    on('#q', 'input', (e) => {
+      S.q = e.target.value;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        if (S.view !== 'list') return;
+        const el = $app.querySelector('#q'); const pos = el ? el.selectionStart : S.q.length; const had = document.activeElement === el;
+        render();
+        const q = $app.querySelector('#q'); if (had && q) { q.focus(); q.setSelectionRange(pos, pos); }
+      }, 150);
+    });
     on('#onlyDue', 'click', () => { S.onlyDue = !S.onlyDue; render(); });
     on('#newUnit', 'click', () => go({ view: 'new' }));
     $app.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => go({ view: 'tenant', key: b.dataset.open })));
