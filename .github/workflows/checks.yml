@@ -1,0 +1,65 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # package.json allows Node 18 and up; the Dockerfile runs 20.
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Syntax check
+        run: for f in server.js lib/*.js public/*.js test/*.js; do node --check "$f"; done
+      - name: Smoke tests against the mock sheet
+        run: npm test
+      - name: App starts and answers
+        env:
+          MOCK_SHEET: '1'
+          APP_SECRET: ci
+          ADMIN_KEY: ci
+          PORT: '3000'
+        run: |
+          node server.js > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/healthz | grep -q '"ok":true'; then echo "App is up"; exit 0; fi
+            sleep 1
+          done
+          echo "App did not start:"; cat server.log; exit 1
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image Railway deploys
+        run: docker build -t canvas-tracker .
+      - name: Image starts and answers
+        run: |
+          docker run -d --name app -p 3000:3000 -e MOCK_SHEET=1 -e APP_SECRET=ci -e ADMIN_KEY=ci canvas-tracker
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/healthz | grep -q '"ok":true'; then echo "Image is up"; exit 0; fi
+            sleep 1
+          done
+          echo "Image did not start:"; docker logs app; exit 1
